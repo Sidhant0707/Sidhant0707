@@ -1,0 +1,42 @@
+name: Profile dashboard
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # daily, 06:47 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/profile-dashboard.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-dashboard
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate dashboard
+        run: node scripts/generate-dashboard.mjs
+        env:
+          # The built-in token covers public activity. Add a METRICS_TOKEN secret
+          # (a fine-grained personal token, read-only) to also count private work.
+          GITHUB_TOKEN: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+          LEETCODE_USER: Sidhant_07
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/generated
+          git diff --cached --quiet || (git commit -m "chore: refresh activity dashboard" && git push)
